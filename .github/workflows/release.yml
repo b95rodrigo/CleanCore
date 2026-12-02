@@ -47,10 +47,17 @@ jobs:
             Write-Host "Release $tag already exists; no changes."
             "should_publish=false" >> $env:GITHUB_OUTPUT
           } else {
-            $tagCommit = git rev-parse --verify --quiet "refs/tags/$tag^{commit}"
-            if ($LASTEXITCODE -eq 0 -and $tagCommit.Trim() -ne $sha) { throw "Existing tag $tag points to a different commit" }
+            $existingTag = git tag --list $tag
+            if ($LASTEXITCODE -ne 0) { throw "Could not list Git tags" }
+            if ($existingTag) {
+              $tagCommit = git rev-parse --verify "refs/tags/$tag^{commit}"
+              if ($LASTEXITCODE -ne 0) { throw "Could not resolve existing tag $tag" }
+              if ($tagCommit.Trim() -ne $sha) { throw "Existing tag $tag points to a different commit" }
+            }
+            Write-Host "Preparing $tag from $sha"
             "should_publish=true" >> $env:GITHUB_OUTPUT
           }
+          exit 0
       - uses: dtolnay/rust-toolchain@stable
         if: steps.version.outputs.should_publish == 'true'
       - uses: Swatinem/rust-cache@v2
@@ -143,8 +150,13 @@ jobs:
           }
           git fetch --tags
           if ($LASTEXITCODE -ne 0) { throw "Could not fetch tags" }
-          $tagCommit = git rev-parse --verify --quiet "refs/tags/$env:RELEASE_TAG^{commit}"
-          if ($LASTEXITCODE -eq 0 -and $tagCommit.Trim() -ne $env:RELEASE_SHA) { throw "Tag points to a different commit" }
+          $existingTag = git tag --list $env:RELEASE_TAG
+          if ($LASTEXITCODE -ne 0) { throw "Could not list Git tags" }
+          if ($existingTag) {
+            $tagCommit = git rev-parse --verify "refs/tags/$($env:RELEASE_TAG)^{commit}"
+            if ($LASTEXITCODE -ne 0) { throw "Could not resolve existing tag" }
+            if ($tagCommit.Trim() -ne $env:RELEASE_SHA) { throw "Tag points to a different commit" }
+          }
           $assets = @(Get-ChildItem dist -File | ForEach-Object { $_.FullName })
           $notes = "docs/release-notes-$env:RELEASE_VERSION.md"
           $options = @('--title', "CleanCore $env:RELEASE_VERSION", '--target', $env:RELEASE_SHA)
