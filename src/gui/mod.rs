@@ -44,7 +44,12 @@ pub fn run() -> eframe::Result {
     for renderer in renderers {
         let options = eframe::NativeOptions {
             viewport: {
-                let v = egui::ViewportBuilder::default().with_inner_size([1200.0, 780.0]).with_min_inner_size([960.0, 600.0]).with_title("CleanCore").with_decorations(false).with_app_id("cleancore");
+                let v = egui::ViewportBuilder::default()
+                    .with_inner_size([1200.0, 780.0])
+                    .with_min_inner_size([960.0, 600.0])
+                    .with_title("CleanCore")
+                    .with_decorations(false)
+                    .with_app_id("cleancore");
                 match appicons::window_icon() {
                     Some(icon) => v.with_icon(icon),
                     None => v,
@@ -473,8 +478,12 @@ fn window_header(ui: &mut Ui) {
                         painter.line_segment([back.right_top(), back.right_bottom()], stroke);
                         painter.rect_stroke(bounds.translate(egui::vec2(-1.0, 1.0)).shrink(1.0), 0.0, stroke, egui::StrokeKind::Inside);
                     }
-                    1 => { painter.rect_stroke(bounds, 0.0, stroke, egui::StrokeKind::Inside); }
-                    _ => { painter.line_segment([center - egui::vec2(5.0, 0.0), center + egui::vec2(5.0, 0.0)], stroke); }
+                    1 => {
+                        painter.rect_stroke(bounds, 0.0, stroke, egui::StrokeKind::Inside);
+                    }
+                    _ => {
+                        painter.line_segment([center - egui::vec2(5.0, 0.0), center + egui::vec2(5.0, 0.0)], stroke);
+                    }
                 }
                 response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr(label)));
                 if response.on_hover_text(style::vis(tr(label))).clicked() {

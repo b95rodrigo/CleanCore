@@ -175,9 +175,7 @@ impl Updates {
                 },
             );
             ui.add(style::Label::new(
-                style::rich(crate::tf!("{}  Updates use HTTPS and SHA-256 checksums, without a digital release signature.", icon::SHIELD_CHECK))
-                    .size(12.0)
-                    .color(p.muted),
+                style::rich(crate::tf!("{}  Updates use HTTPS and SHA-256 checksums, without a digital release signature.", icon::SHIELD_CHECK)).size(12.0).color(p.muted),
             ));
         });
     }

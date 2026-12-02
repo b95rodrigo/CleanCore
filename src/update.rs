@@ -95,7 +95,9 @@ pub fn latest() -> Result<Release> {
 }
 
 fn valid_tag(tag: &str) -> bool {
-    let Some(version) = tag.strip_prefix('v') else { return false; };
+    let Some(version) = tag.strip_prefix('v') else {
+        return false;
+    };
     let parts: Vec<_> = version.split('.').collect();
     parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
 }
@@ -105,7 +107,9 @@ fn latest_from_api() -> Result<Release> {
         curl(&["-H", "Accept: application/vnd.github+json", "-H", &format!("User-Agent: cleancore/{CURRENT}"), &format!("https://api.github.com/repos/{REPO}/releases/latest")])?;
     let v: serde_json::Value = serde_json::from_slice(&body).context("reading the release information")?;
     let tag = v["tag_name"].as_str().context("the release has no tag")?.to_string();
-    if !valid_tag(&tag) { bail!("invalid release tag"); }
+    if !valid_tag(&tag) {
+        bail!("invalid release tag");
+    }
     let assets = v["assets"]
         .as_array()
         .map(|a| a.iter().filter_map(|x| Some((x["name"].as_str()?.to_string(), x["browser_download_url"].as_str()?.to_string()))).collect())
@@ -125,7 +129,9 @@ fn latest_from_page() -> Result<Release> {
     let out = curl(&["--head", "--write-out", "\n%{url_effective}", &format!("https://github.com/{REPO}/releases/latest")])?;
     let url = String::from_utf8_lossy(&out).lines().last().unwrap_or("").trim().to_string();
     let tag = url.rsplit_once("/releases/tag/").map(|(_, t)| t.to_string()).filter(|t| !t.is_empty()).context("the releases page shows no release")?;
-    if !valid_tag(&tag) { bail!("invalid release tag"); }
+    if !valid_tag(&tag) {
+        bail!("invalid release tag");
+    }
     let version = tag.trim_start_matches('v').to_string();
     let assets = [SUMS.to_string(), asset_name(&version, install_kind())]
         .into_iter()
@@ -148,7 +154,9 @@ pub fn expected_sum(sums: &[u8], name: &str) -> Result<String> {
     let text = std::str::from_utf8(sums).context("the checksum list is not text")?;
     let mut found = None;
     for (sum, file) in text.lines().filter_map(|line| line.split_once(char::is_whitespace)) {
-        if file.trim().trim_start_matches('*') != name { continue; }
+        if file.trim().trim_start_matches('*') != name {
+            continue;
+        }
         if found.is_some() || sum.len() != 64 || !sum.bytes().all(|b| b.is_ascii_hexdigit()) {
             bail!("invalid or duplicate SHA-256 for {name}");
         }
@@ -162,7 +170,9 @@ fn trusted_asset(release: &Release, name: &str) -> Result<String> {
         bail!("invalid release version");
     }
     let expected = format!("https://github.com/{REPO}/releases/download/{}/{name}", release.tag);
-    if release.asset(name) != Some(expected.as_str()) { bail!("missing or unexpected asset URL for {name}"); }
+    if release.asset(name) != Some(expected.as_str()) {
+        bail!("missing or unexpected asset URL for {name}");
+    }
     Ok(expected)
 }
 
@@ -347,7 +357,13 @@ mod tests {
 
     #[test]
     fn rejects_unexpected_download_urls() {
-        let mut release = Release { version: "0.2.15".into(), tag: "v0.2.15".into(), notes: String::new(), url: String::new(), assets: vec![(SUMS.into(), "https://example.org/SHA256SUMS.txt".into())] };
+        let mut release = Release {
+            version: "0.2.15".into(),
+            tag: "v0.2.15".into(),
+            notes: String::new(),
+            url: String::new(),
+            assets: vec![(SUMS.into(), "https://example.org/SHA256SUMS.txt".into())],
+        };
         assert!(trusted_asset(&release, SUMS).is_err());
         release.assets[0].1 = format!("https://github.com/{REPO}/releases/download/v0.2.15/{SUMS}");
         assert!(trusted_asset(&release, SUMS).is_ok());
