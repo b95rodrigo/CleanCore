@@ -1,0 +1,111 @@
+name: Release
+
+# Push a tag like v0.2.0 (matching the version in Cargo.toml) to build, checksum and publish.
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Linux packages
+    # The oldest supported Ubuntu, so the binaries run on older systems too (glibc).
+    runs-on: ubuntu-22.04
+    # A stuck step (a package mirror not answering) fails within minutes, not after 6 hours.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libwayland-dev dpkg-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release --locked --features gui --bins
+      - name: Package
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          name="cleancore-$v-linux-x86_64"
+          mkdir -p "out/$name"
+          cp target/release/cleancore target/release/cleancore-gui README.md LICENSE "out/$name/"
+          tar -C out -czf "out/$name.tar.gz" "$name"
+          packaging/linux/build-deb.sh "$v" target/release out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            out/*.tar.gz
+            out/*.deb
+
+  windows:
+    name: Windows package
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release --locked --features gui --bins
+      - name: Package
+        shell: pwsh
+        run: |
+          $v = "$env:GITHUB_REF_NAME".TrimStart("v")
+          $files = "out/cleancore-$v-windows-x64"
+          New-Item -ItemType Directory -Force $files | Out-Null
+          # cleancore.com is what a terminal runs for `cleancore`; cleancore-gui.exe is a
+          # stand-in for updates from 0.2.8 and older (src/bin/cleancore-gui.rs).
+          Copy-Item target/release/cleancore.exe, target/release/cleancore-gui.exe, README.md, LICENSE $files
+          Copy-Item target/release/cleancore-console.exe "$files/cleancore.com"
+          Compress-Archive -Path "$files/*" -DestinationPath "$files.zip"
+      # The setup wizard (Inno Setup): cleancore-<version>-windows-x64-setup.exe
+      - name: Setup wizard
+        shell: pwsh
+        run: |
+          $v = "$env:GITHUB_REF_NAME".TrimStart("v")
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc /Qp "/DAppVersion=$v" "/DBinDir=$pwd\target\release" "/DOutDir=$pwd\out" packaging\windows\cleancore.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            out/*.zip
+            out/*-setup.exe
+
+  publish:
+    name: Verify checksums and publish
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches Cargo.toml
+        run: |
+          want="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          test "${GITHUB_REF_NAME#v}" = "$want" || { echo "tag $GITHUB_REF_NAME but Cargo.toml says $want"; exit 1; }
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Verify checksums
+        working-directory: dist
+        run: sha256sum -c SHA256SUMS.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f "docs/release-notes-${GITHUB_REF_NAME#v}.md" ]; then
+            gh release create "$GITHUB_REF_NAME" dist/* --title "CleanCore ${GITHUB_REF_NAME#v}" --notes-file "docs/release-notes-${GITHUB_REF_NAME#v}.md" --verify-tag
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "CleanCore ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+          fi
