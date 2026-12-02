@@ -18,6 +18,7 @@ This is an independent edition of [sudo-py-dev/CleanCore](https://github.com/sud
 based on upstream v0.2.14 (commit `cc428bcff9c81d282ce21f3d4556f9447da00c0a`).
 Version 0.2.15 adds the Brazilian Portuguese catalog and Windows setup language,
 and uses HTTPS and SHA-256 checksums for unsigned releases. Checksums do not authenticate the publisher. Original license and credits are retained.
+This fork publishes Windows x64 binaries only. Linux source remains available, but Linux packages are not built or published here.
 See [release setup](docs/release-pt-br.md) for publishing instructions.
 
 ## What it does
@@ -49,8 +50,6 @@ Get the file for your computer from the
 | Your computer | Download | Then |
 | --- | --- | --- |
 | **Windows** | `cleancore-…-windows-x64-setup.exe` | Open it and follow the steps. |
-| **Ubuntu, Linux Mint, Debian** | `cleancore_…_amd64.deb` | Double-click it to install. |
-| **Other Linux** | `cleancore-…-linux-x86_64.tar.gz` | Unpack it and open `cleancore`. |
 
 CleanCore tells you when a new version is out. You can update it from **Settings › Updates**.
 
